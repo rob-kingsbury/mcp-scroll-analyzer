@@ -1,20 +1,53 @@
 {
   "name": "mcp-scroll-analyzer",
-  "version": "1.0.0",
-  "description": "MCP server for analyzing scroll animations using Playwright",
-  "main": "dist/index.js",
+  "version": "2.0.0",
+  "description": "MCP server and CLI for analyzing scroll animations using Playwright",
   "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "scroll-analyzer": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "dev": "tsc --watch"
+    "cli": "node dist/cli.js",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "prepublishOnly": "npm run build && npm test"
   },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "gsap",
+    "scrolltrigger",
+    "lenis",
+    "animation",
+    "scroll",
+    "playwright",
+    "reverse-engineering"
+  ],
+  "author": "",
+  "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
-    "playwright": "^1.40.0"
+    "acorn": "^8.14.0",
+    "acorn-walk": "^8.3.4",
+    "commander": "^12.1.0",
+    "playwright": "^1.49.0",
+    "zod": "^3.24.0"
   },
   "devDependencies": {
-    "@types/node": "^20.10.0",
-    "typescript": "^5.3.0"
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   }
 }

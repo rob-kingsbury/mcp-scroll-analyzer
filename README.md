@@ -4,14 +4,15 @@ A Model Context Protocol (MCP) server that uses Playwright to analyze scroll-tri
 
 ## Features
 
+- **AST-based extraction** - Uses Acorn for reliable JavaScript parsing (not regex)
 - **Open any webpage** in a real Chromium browser
 - **Scroll and record** - capture video and screenshots as you scroll
 - **Extract animation code** - find GSAP, ScrollTrigger, and Lenis code
 - **Interactive analysis** - click, hover, and interact while recording
 - **Watch specific elements** - track style changes on individual elements
-- **Trace execution** - capture GSAP calls in real-time during scroll
 - **Generate reports** - JSON, Markdown, or HTML reports
-- **Export replicable code** - generate standalone code to recreate animations
+- **Export replicable code** - generate standalone code (vanilla JS, React, Vue)
+- **CLI support** - use standalone without MCP integration
 
 ## Installation
 
@@ -38,6 +39,19 @@ npm run build
 
 Add the MCP server to your Claude Code configuration.
 
+**For VSCode Claude Code extension**, add to your `.vscode/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "scroll-analyzer": {
+      "command": "node",
+      "args": ["C:/path/to/mcp-scroll-analyzer/dist/index.js"]
+    }
+  }
+}
+```
+
 **For Claude Code CLI**, add to `~/.claude/claude_desktop_config.json`:
 
 ```json
@@ -45,26 +59,45 @@ Add the MCP server to your Claude Code configuration.
   "mcpServers": {
     "scroll-analyzer": {
       "command": "node",
-      "args": ["c:/xampp/htdocs/stompers-redesign/mcp-scroll-analyzer/dist/index.js"]
+      "args": ["C:/path/to/mcp-scroll-analyzer/dist/index.js"]
     }
   }
 }
 ```
 
-**For VSCode Claude Code extension**, add to your settings or workspace `.vscode/mcp.json`:
+## CLI Usage
 
-```json
-{
-  "mcpServers": {
-    "scroll-analyzer": {
-      "command": "node",
-      "args": ["c:/xampp/htdocs/stompers-redesign/mcp-scroll-analyzer/dist/index.js"]
-    }
-  }
-}
+The analyzer can also be used standalone via CLI:
+
+```bash
+# Analyze a webpage
+npx scroll-analyzer analyze https://example.com
+
+# With options
+npx scroll-analyzer analyze https://example.com --output ./reports --format html
+
+# Export replicable code
+npx scroll-analyzer export https://example.com --target react
 ```
 
-## Available Tools
+### CLI Commands
+
+```
+analyze <url>  - Analyze a webpage and generate a report
+  Options:
+    -o, --output <dir>     Output directory (default: ./scroll-analysis-output)
+    -f, --format <type>    Report format: json|markdown|html (default: markdown)
+    --no-headless          Run browser in visible mode
+    -w, --width <pixels>   Viewport width (default: 1920)
+    -h, --height <pixels>  Viewport height (default: 1080)
+
+export <url>   - Analyze and export replicable code
+  Options:
+    -o, --output <dir>     Output directory
+    -t, --target <fw>      Framework: vanilla|react|vue (default: vanilla)
+```
+
+## Available MCP Tools
 
 ### Page Management
 
@@ -85,7 +118,7 @@ Add the MCP server to your Claude Code configuration.
 
 | Tool | Description |
 |------|-------------|
-| `extract_animation_code` | Extract GSAP, ScrollTrigger, Lenis code from scripts |
+| `extract_animation_code` | Extract GSAP, ScrollTrigger, Lenis code (AST-based) |
 | `deep_script_analysis` | Deep analysis of all JS for animation patterns |
 | `get_scroll_triggers` | Get all ScrollTrigger instances and configs |
 | `analyze_lenis` | Analyze Lenis smooth scroll configuration |
@@ -138,32 +171,49 @@ Add the MCP server to your Claude Code configuration.
 ```
 1. open_page(url: "https://example.com")
 2. scroll_and_record()
-3. deep_script_analysis()
+3. extract_animation_code()
 4. export_replicable_code(framework: "react")
 ```
 
-### Interactive Testing
+## Architecture
 
 ```
-1. open_page(url: "https://example.com")
-2. interact_with_page(action: "click", selector: ".menu-button")
-3. capture_current_state()
-4. interact_with_page(action: "scroll_to", selector: "#contact")
+src/
+├── index.ts              # MCP server entry point
+├── cli.ts                # CLI entry point
+├── types.ts              # TypeScript interfaces
+├── schemas.ts            # Zod validation schemas
+├── extractors/
+│   ├── gsap-extractor.ts      # AST-based GSAP extraction
+│   ├── lenis-extractor.ts     # Lenis extraction
+│   └── css-extractor.ts       # CSS animations (CSSOM)
+├── browser/
+│   ├── browser-manager.ts     # Playwright lifecycle
+│   └── page-controller.ts     # Scroll, interact, capture
+├── analyzers/
+│   ├── runtime-analyzer.ts    # GSAP/ScrollTrigger API queries
+│   └── script-analyzer.ts     # Orchestrates extractors
+└── reporters/
+    ├── markdown-reporter.ts
+    ├── html-reporter.ts
+    └── code-exporter.ts
 ```
 
-## Output Directory
+## Development
 
-By default, outputs are saved to `./scroll-analysis-output/`. Change with:
+```bash
+# Build
+npm run build
 
+# Watch mode
+npm run dev
+
+# Run tests
+npm test
+
+# Test coverage
+npm run test:coverage
 ```
-set_output_directory(path: "C:/my/custom/path")
-```
-
-Outputs include:
-- Screenshots (`frame-0001.png`, `capture-*.png`)
-- Videos (automatically captured by Playwright)
-- Reports (`analysis-*.md`, `analysis-*.json`, `analysis-*.html`)
-- Replicated code (`replicated-animation.html`, `.jsx`, `.vue`)
 
 ## How It Differs from GSAP Generation MCPs
 
@@ -179,24 +229,32 @@ Outputs include:
 
 - Built with TypeScript and MCP SDK
 - Uses Playwright for real browser automation
+- AST parsing with Acorn (not regex)
+- Zod for input validation
 - Supports headless Chromium
 - Records video automatically
 - Injects tracers to capture runtime GSAP calls
-- Extracts both inline and external scripts
 
-## Troubleshooting
+## Known Limitations
 
-### "Browser not found"
-Run `npx playwright install chromium`
+### AST Extraction on Minified Sites
 
-### "No page open"
-Call `open_page` before other analysis tools
+The `extract_animation_code` tool uses AST parsing which **skips minified JavaScript by default**. This is intentional because:
+- Minified code is slow to parse and often fails
+- Variable names are mangled, making extraction less useful
 
-### Cross-origin scripts not analyzed
-External scripts from different domains may be blocked. The tool automatically handles this gracefully.
+**Workaround:** Use `get_scroll_triggers` for runtime detection - it queries the GSAP/ScrollTrigger APIs directly and works regardless of code minification.
 
-### Video not recording
-Ensure output directory exists and is writable.
+### watch_element Style Changes
+
+The `watch_element` tool may report fewer style changes than expected because browser scroll event listeners don't always fire during programmatic scrolls (`window.scrollTo()`). For comprehensive element tracking, combine with `scroll_and_record` which captures animation state at each frame.
+
+## Tested Sites
+
+| Site | ScrollTriggers Found | Notes |
+|------|---------------------|-------|
+| gsap.com | 35 | Runtime detection works; AST returns 0 (minified) |
+| Custom unminified sites | Full extraction | AST + runtime both work |
 
 ## License
 
